@@ -62,7 +62,7 @@ mkdir -p ~/ros2_ws/src
 cd ~/ros2_ws/src
 ```
 
-2. 将LIO-SAM项目复制到工作空间：
+2. 将LIO-SAM项目软链接到工作空间：
 ```bash
 ln -s /home/lucas/workspace/LIO-SAM LIO-SAM
 ```
