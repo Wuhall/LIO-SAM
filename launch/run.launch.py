@@ -22,6 +22,20 @@ def generate_launch_description():
     # Note: In ROS2, parameters are typically loaded via parameter files
     # You may need to adjust this based on your parameter loading mechanism
 
+    # Lidar Timestamp Converter
+    lidar_timestamp_converter_node = Node(
+        package='lio_sam',
+        executable='lidar_timestamp_converter',
+        name='lidar_timestamp_converter',
+        output='screen',
+        respawn=True,
+        parameters=[{
+            'input_topic': '/rslidar_points',
+            'output_topic': '/rslidar_points_converted',
+            'timestamp_field': 'timestamp'
+        }]
+    )
+
     # LOAM nodes
     imu_preintegration_node = Node(
         package='lio_sam',
@@ -87,6 +101,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         project_arg,
+        lidar_timestamp_converter_node,
         imu_preintegration_node,
         image_projection_node,
         feature_extraction_node,

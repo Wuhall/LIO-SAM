@@ -78,6 +78,8 @@ lio_sam:
 ```bash
 source install/setup.bash
 ros2 launch lio_sam run.launch.py
+# 启动单独rslidar time转换节点
+ros2 run lio_sam lidar_timestamp_converter --ros-args -p input_topic:=/rslidar_points -p output_topic:=/rslidar_points_converted
 ```
 
 ### 3. 单独运行节点（用于调试）

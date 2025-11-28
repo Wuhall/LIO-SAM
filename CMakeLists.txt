@@ -168,12 +168,25 @@ rosidl_get_typesupport_target(cpp_typesupport_target
   ${PROJECT_NAME} "rosidl_typesupport_cpp")
 target_link_libraries(${PROJECT_NAME}_imuPreintegration "${cpp_typesupport_target}")
 
+# Lidar Timestamp Converter
+add_executable(lidar_timestamp_converter src/lidar_timestamp_converter.cpp)
+ament_target_dependencies(lidar_timestamp_converter
+  rclcpp
+  sensor_msgs
+  pcl_ros
+  pcl_conversions
+)
+target_link_libraries(lidar_timestamp_converter
+  ${PCL_LIBRARIES}
+)
+
 # Install executables
 install(TARGETS
   ${PROJECT_NAME}_imageProjection
   ${PROJECT_NAME}_featureExtraction
   ${PROJECT_NAME}_mapOptmization
   ${PROJECT_NAME}_imuPreintegration
+  lidar_timestamp_converter
   DESTINATION lib/${PROJECT_NAME}
 )
 
