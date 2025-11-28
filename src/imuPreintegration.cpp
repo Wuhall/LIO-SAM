@@ -62,7 +62,7 @@ public:
         }
 
         subLaserOdometry = node->create_subscription<nav_msgs::msg::Odometry>(
-            "lio_sam/mapping/odometry", rclcpp::QoS(5).best_effort(),
+            "lio_sam/mapping/odometry", rclcpp::QoS(100).best_effort(),
             std::bind(&TransformFusion::lidarOdometryHandler, this, std::placeholders::_1));
         subImuOdometry   = node->create_subscription<nav_msgs::msg::Odometry>(
             odomTopic+"_incremental", rclcpp::QoS(2000).best_effort(),

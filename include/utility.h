@@ -169,7 +169,9 @@ public:
 
     ParamServer(rclcpp::Node::SharedPtr node_ptr) : node(node_ptr)
     {
-        // Helper to declare parameter with a default value
+        // Increase message filter queue size for large delay scenarios
+        // Use a larger queue if needed, though most params are standard
+
         auto declare_param = [&](const std::string& name, const auto& default_value) {
             if (!node->has_parameter(name)) {
                 node->declare_parameter(name, default_value);

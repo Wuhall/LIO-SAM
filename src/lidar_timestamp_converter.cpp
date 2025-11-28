@@ -98,6 +98,16 @@ private:
         for (uint32_t i = 0; i < msg->width * msg->height; ++i)
         {
             const uint8_t* point_data = data_ptr + i * msg->point_step;
+            
+            // Check for NaN if point type is float
+            float x = *reinterpret_cast<const float*>(point_data + 0);
+            float y = *reinterpret_cast<const float*>(point_data + 4);
+            float z = *reinterpret_cast<const float*>(point_data + 8);
+            if (std::isnan(x) || std::isnan(y) || std::isnan(z))
+            {
+                continue;
+            }
+
             double timestamp = 0.0;
             
             // Read timestamp based on datatype
@@ -134,10 +144,14 @@ private:
         // Create output message
         sensor_msgs::msg::PointCloud2 cloud_msg_out;
         cloud_msg_out.header = msg->header;
-        cloud_msg_out.height = msg->height;
-        cloud_msg_out.width = msg->width;
+        // Update stamp to match the start of the scan (min_timestamp)
+        // This is crucial for LIO-SAM correctly deskewing the cloud
+        cloud_msg_out.header.stamp = rclcpp::Time(static_cast<int64_t>(min_timestamp * 1e9));
+        
+        cloud_msg_out.height = 1; // Unorganized cloud after filtering
         cloud_msg_out.is_bigendian = msg->is_bigendian;
-        cloud_msg_out.is_dense = msg->is_dense;
+        cloud_msg_out.is_dense = true; // We will filter NaNs
+
         
         // Copy all fields except timestamp, add time field
         cloud_msg_out.fields.clear();
@@ -165,14 +179,30 @@ private:
         
         // Calculate point step
         cloud_msg_out.point_step = time_offset + sizeof(float);
-        cloud_msg_out.row_step = cloud_msg_out.point_step * cloud_msg_out.width;
-        cloud_msg_out.data.resize(cloud_msg_out.row_step * cloud_msg_out.height);
         
+        // Reserve memory (assuming worst case no points filtered)
+        cloud_msg_out.data.reserve(msg->width * msg->height * cloud_msg_out.point_step);
+        
+        int valid_points_count = 0;
+
         // Copy data and convert timestamp to time
         for (uint32_t i = 0; i < msg->width * msg->height; ++i)
         {
             const uint8_t* src_point = data_ptr + i * msg->point_step;
-            uint8_t* dst_point = cloud_msg_out.data.data() + i * cloud_msg_out.point_step;
+            
+            // Filter NaNs
+            float x = *reinterpret_cast<const float*>(src_point + 0);
+            float y = *reinterpret_cast<const float*>(src_point + 4);
+            float z = *reinterpret_cast<const float*>(src_point + 8);
+            if (std::isnan(x) || std::isnan(y) || std::isnan(z))
+            {
+                continue;
+            }
+
+            // Append new point data
+            size_t current_offset = cloud_msg_out.data.size();
+            cloud_msg_out.data.resize(current_offset + cloud_msg_out.point_step);
+            uint8_t* dst_point = cloud_msg_out.data.data() + current_offset;
             
             // Copy all fields except timestamp
             int dst_offset = 0;
@@ -210,7 +240,13 @@ private:
             // Calculate relative time (time since scan start)
             float relative_time = static_cast<float>(timestamp - min_timestamp);
             *reinterpret_cast<float*>(dst_point + time_offset) = relative_time;
+            
+            valid_points_count++;
         }
+        
+        // Update width and row_step
+        cloud_msg_out.width = valid_points_count;
+        cloud_msg_out.row_step = cloud_msg_out.point_step * cloud_msg_out.width;
         
         // Publish converted point cloud
         cloud_publisher_->publish(cloud_msg_out);
