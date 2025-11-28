@@ -1,5 +1,5 @@
 Panels:
-  - Class: rviz/Displays
+  - Class: rviz_common/Displays
     Help Height: 191
     Name: Displays
     Property Tree Widget:
@@ -11,14 +11,14 @@ Panels:
         - /Mapping1
       Splitter Ratio: 0.5600000023841858
     Tree Height: 824
-  - Class: rviz/Selection
+  - Class: rviz_common/Selection
     Name: Selection
-  - Class: rviz/Views
+  - Class: rviz_common/Views
     Expanded:
       - /Current View1
     Name: Views
     Splitter Ratio: 0.5
-  - Class: rviz/Tool Properties
+  - Class: rviz_common/Tool Properties
     Expanded: ~
     Name: Tool Properties
     Splitter Ratio: 0.5
@@ -29,9 +29,9 @@ Toolbars:
 Visualization Manager:
   Class: ""
   Displays:
-    - Class: rviz/Group
+    - Class: rviz_common/Group
       Displays:
-        - Class: rviz/TF
+        - Class: rviz_default_plugins/TF
           Enabled: false
           Frame Timeout: 999
           Frames:
@@ -45,14 +45,14 @@ Visualization Manager:
             {}
           Update Interval: 0
           Value: false
-        - Class: rviz/Axes
+        - Class: rviz_default_plugins/Axes
           Enabled: true
           Length: 2
           Name: map
           Radius: 0.5
           Reference Frame: map
           Value: true
-        - Class: rviz/Axes
+        - Class: rviz_default_plugins/Axes
           Enabled: true
           Length: 1
           Name: base_link
@@ -61,10 +61,10 @@ Visualization Manager:
           Value: true
       Enabled: true
       Name: links
-    - Class: rviz/Group
+    - Class: rviz_common/Group
       Displays:
         - Angle Tolerance: 0.10000000149011612
-          Class: rviz/Odometry
+          Class: rviz_default_plugins/Odometry
           Covariance:
             Orientation:
               Alpha: 0.5
@@ -98,7 +98,7 @@ Visualization Manager:
           Unreliable: false
           Value: true
         - Angle Tolerance: 0.10000000149011612
-          Class: rviz/Odometry
+          Class: rviz_default_plugins/Odometry
           Covariance:
             Orientation:
               Alpha: 0.5
@@ -132,7 +132,7 @@ Visualization Manager:
           Unreliable: false
           Value: true
         - Angle Tolerance: 0.10000000149011612
-          Class: rviz/Odometry
+          Class: rviz_default_plugins/Odometry
           Covariance:
             Orientation:
               Alpha: 0.5
@@ -167,7 +167,7 @@ Visualization Manager:
           Value: false
       Enabled: false
       Name: Odometry
-    - Class: rviz/Group
+    - Class: rviz_common/Group
       Displays:
         - Alpha: 1
           Autocompute Intensity Bounds: false
@@ -177,7 +177,7 @@ Visualization Manager:
             Value: true
           Axis: Z
           Channel Name: intensity
-          Class: rviz/PointCloud2
+          Class: rviz_default_plugins/PointCloud2
           Color: 255; 255; 255
           Color Transformer: Intensity
           Decay Time: 0
@@ -207,7 +207,7 @@ Visualization Manager:
             Value: true
           Axis: Z
           Channel Name: intensity
-          Class: rviz/PointCloud2
+          Class: rviz_default_plugins/PointCloud2
           Color: 255; 255; 255
           Color Transformer: Intensity
           Decay Time: 0
@@ -231,7 +231,7 @@ Visualization Manager:
           Value: false
       Enabled: true
       Name: Point Cloud
-    - Class: rviz/Group
+    - Class: rviz_common/Group
       Displays:
         - Alpha: 1
           Autocompute Intensity Bounds: true
@@ -241,7 +241,7 @@ Visualization Manager:
             Value: true
           Axis: Z
           Channel Name: intensity
-          Class: rviz/PointCloud2
+          Class: rviz_default_plugins/PointCloud2
           Color: 0; 255; 0
           Color Transformer: FlatColor
           Decay Time: 0
@@ -271,7 +271,7 @@ Visualization Manager:
             Value: true
           Axis: Z
           Channel Name: intensity
-          Class: rviz/PointCloud2
+          Class: rviz_default_plugins/PointCloud2
           Color: 255; 85; 255
           Color Transformer: FlatColor
           Decay Time: 0
@@ -295,7 +295,7 @@ Visualization Manager:
           Value: true
       Enabled: false
       Name: Feature Cloud
-    - Class: rviz/Group
+    - Class: rviz_common/Group
       Displays:
         - Alpha: 0.30000001192092896
           Autocompute Intensity Bounds: false
@@ -305,7 +305,7 @@ Visualization Manager:
             Value: true
           Axis: Z
           Channel Name: intensity
-          Class: rviz/PointCloud2
+          Class: rviz_default_plugins/PointCloud2
           Color: 255; 255; 255
           Color Transformer: Intensity
           Decay Time: 300
@@ -335,7 +335,7 @@ Visualization Manager:
             Value: true
           Axis: Z
           Channel Name: intensity
-          Class: rviz/PointCloud2
+          Class: rviz_default_plugins/PointCloud2
           Color: 255; 255; 255
           Color Transformer: AxisColor
           Decay Time: 0
@@ -365,7 +365,7 @@ Visualization Manager:
             Value: true
           Axis: Z
           Channel Name: intensity
-          Class: rviz/PointCloud2
+          Class: rviz_default_plugins/PointCloud2
           Color: 255; 255; 255
           Color Transformer: Intensity
           Decay Time: 0
@@ -389,7 +389,7 @@ Visualization Manager:
           Value: false
         - Alpha: 1
           Buffer Length: 1
-          Class: rviz/Path
+          Class: rviz_default_plugins/Path
           Color: 85; 255; 255
           Enabled: true
           Head Diameter: 0.30000001192092896
@@ -412,7 +412,7 @@ Visualization Manager:
           Value: true
         - Alpha: 1
           Buffer Length: 1
-          Class: rviz/Path
+          Class: rviz_default_plugins/Path
           Color: 255; 85; 255
           Enabled: true
           Head Diameter: 0.30000001192092896
@@ -441,7 +441,7 @@ Visualization Manager:
             Value: true
           Axis: Z
           Channel Name: intensity
-          Class: rviz/PointCloud2
+          Class: rviz_default_plugins/PointCloud2
           Color: 255; 255; 255
           Color Transformer: AxisColor
           Decay Time: 0
@@ -463,7 +463,7 @@ Visualization Manager:
           Use Fixed Frame: true
           Use rainbow: true
           Value: false
-        - Class: rviz/MarkerArray
+        - Class: rviz_default_plugins/MarkerArray
           Enabled: true
           Marker Topic: /lio_sam/mapping/loop_closure_constraints
           Name: Loop constraint
@@ -481,14 +481,14 @@ Visualization Manager:
     Frame Rate: 30
   Name: root
   Tools:
-    - Class: rviz/Interact
+    - Class: rviz_default_plugins/Interact
       Hide Inactive Objects: true
-    - Class: rviz/FocusCamera
-    - Class: rviz/Measure
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/Measure
   Value: true
   Views:
     Current:
-      Class: rviz/Orbit
+      Class: rviz_default_plugins/Orbit
       Distance: 97.43701171875
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549

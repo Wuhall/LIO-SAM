@@ -244,8 +244,10 @@ public:
         // check dense flag
         if (laserCloudIn->is_dense == false)
         {
-            RCLCPP_ERROR(node->get_logger(), "Point cloud is not in dense format, please remove NaN points first!");
-            rclcpp::shutdown();
+            RCLCPP_WARN(node->get_logger(), "Point cloud is not in dense format, removing NaN points...");
+            std::vector<int> indices;
+            pcl::removeNaNFromPointCloud(*laserCloudIn, *laserCloudIn, indices);
+            laserCloudIn->is_dense = true;
         }
 
         // check ring channel
