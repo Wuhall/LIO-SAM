@@ -169,43 +169,50 @@ public:
 
     ParamServer(rclcpp::Node::SharedPtr node_ptr) : node(node_ptr)
     {
-        node->declare_parameter<std::string>("robot_id", "roboat");
+        // Helper to declare parameter with a default value
+        auto declare_param = [&](const std::string& name, const auto& default_value) {
+            if (!node->has_parameter(name)) {
+                node->declare_parameter(name, default_value);
+            }
+        };
+
+        declare_param("robot_id", "roboat");
         node->get_parameter("robot_id", robot_id);
 
-        node->declare_parameter<std::string>("lio_sam.pointCloudTopic", "points_raw");
+        declare_param("lio_sam.pointCloudTopic", "points_raw");
         node->get_parameter("lio_sam.pointCloudTopic", pointCloudTopic);
-        node->declare_parameter<std::string>("lio_sam.imuTopic", "imu_correct");
+        declare_param("lio_sam.imuTopic", "imu_correct");
         node->get_parameter("lio_sam.imuTopic", imuTopic);
-        node->declare_parameter<std::string>("lio_sam.odomTopic", "odometry/imu");
+        declare_param("lio_sam.odomTopic", "odometry/imu");
         node->get_parameter("lio_sam.odomTopic", odomTopic);
-        node->declare_parameter<std::string>("lio_sam.gpsTopic", "odometry/gps");
+        declare_param("lio_sam.gpsTopic", "odometry/gps");
         node->get_parameter("lio_sam.gpsTopic", gpsTopic);
 
-        node->declare_parameter<std::string>("lio_sam.lidarFrame", "base_link");
+        declare_param("lio_sam.lidarFrame", "base_link");
         node->get_parameter("lio_sam.lidarFrame", lidarFrame);
-        node->declare_parameter<std::string>("lio_sam.baselinkFrame", "base_link");
+        declare_param("lio_sam.baselinkFrame", "base_link");
         node->get_parameter("lio_sam.baselinkFrame", baselinkFrame);
-        node->declare_parameter<std::string>("lio_sam.odometryFrame", "odom");
+        declare_param("lio_sam.odometryFrame", "odom");
         node->get_parameter("lio_sam.odometryFrame", odometryFrame);
-        node->declare_parameter<std::string>("lio_sam.mapFrame", "map");
+        declare_param("lio_sam.mapFrame", "map");
         node->get_parameter("lio_sam.mapFrame", mapFrame);
 
-        node->declare_parameter<bool>("lio_sam.useImuHeadingInitialization", false);
+        declare_param("lio_sam.useImuHeadingInitialization", false);
         node->get_parameter("lio_sam.useImuHeadingInitialization", useImuHeadingInitialization);
-        node->declare_parameter<bool>("lio_sam.useGpsElevation", false);
+        declare_param("lio_sam.useGpsElevation", false);
         node->get_parameter("lio_sam.useGpsElevation", useGpsElevation);
-        node->declare_parameter<float>("lio_sam.gpsCovThreshold", 2.0);
+        declare_param("lio_sam.gpsCovThreshold", 2.0);
         node->get_parameter("lio_sam.gpsCovThreshold", gpsCovThreshold);
-        node->declare_parameter<float>("lio_sam.poseCovThreshold", 25.0);
+        declare_param("lio_sam.poseCovThreshold", 25.0);
         node->get_parameter("lio_sam.poseCovThreshold", poseCovThreshold);
 
-        node->declare_parameter<bool>("lio_sam.savePCD", false);
+        declare_param("lio_sam.savePCD", false);
         node->get_parameter("lio_sam.savePCD", savePCD);
-        node->declare_parameter<std::string>("lio_sam.savePCDDirectory", "/Downloads/LOAM/");
+        declare_param("lio_sam.savePCDDirectory", "/Downloads/LOAM/");
         node->get_parameter("lio_sam.savePCDDirectory", savePCDDirectory);
 
         std::string sensorStr;
-        node->declare_parameter<std::string>("lio_sam.sensor", "");
+        declare_param("lio_sam.sensor", "");
         node->get_parameter("lio_sam.sensor", sensorStr);
         if (sensorStr == "velodyne")
         {
@@ -226,35 +233,35 @@ public:
             rclcpp::shutdown();
         }
 
-        node->declare_parameter<int>("lio_sam.N_SCAN", 16);
+        declare_param("lio_sam.N_SCAN", 16);
         node->get_parameter("lio_sam.N_SCAN", N_SCAN);
-        node->declare_parameter<int>("lio_sam.Horizon_SCAN", 1800);
+        declare_param("lio_sam.Horizon_SCAN", 1800);
         node->get_parameter("lio_sam.Horizon_SCAN", Horizon_SCAN);
-        node->declare_parameter<int>("lio_sam.downsampleRate", 1);
+        declare_param("lio_sam.downsampleRate", 1);
         node->get_parameter("lio_sam.downsampleRate", downsampleRate);
-        node->declare_parameter<float>("lio_sam.lidarMinRange", 1.0);
+        declare_param("lio_sam.lidarMinRange", 1.0);
         node->get_parameter("lio_sam.lidarMinRange", lidarMinRange);
-        node->declare_parameter<float>("lio_sam.lidarMaxRange", 1000.0);
+        declare_param("lio_sam.lidarMaxRange", 1000.0);
         node->get_parameter("lio_sam.lidarMaxRange", lidarMaxRange);
 
-        node->declare_parameter<float>("lio_sam.imuAccNoise", 0.01);
+        declare_param("lio_sam.imuAccNoise", 0.01);
         node->get_parameter("lio_sam.imuAccNoise", imuAccNoise);
-        node->declare_parameter<float>("lio_sam.imuGyrNoise", 0.001);
+        declare_param("lio_sam.imuGyrNoise", 0.001);
         node->get_parameter("lio_sam.imuGyrNoise", imuGyrNoise);
-        node->declare_parameter<float>("lio_sam.imuAccBiasN", 0.0002);
+        declare_param("lio_sam.imuAccBiasN", 0.0002);
         node->get_parameter("lio_sam.imuAccBiasN", imuAccBiasN);
-        node->declare_parameter<float>("lio_sam.imuGyrBiasN", 0.00003);
+        declare_param("lio_sam.imuGyrBiasN", 0.00003);
         node->get_parameter("lio_sam.imuGyrBiasN", imuGyrBiasN);
-        node->declare_parameter<float>("lio_sam.imuGravity", 9.80511);
+        declare_param("lio_sam.imuGravity", 9.80511);
         node->get_parameter("lio_sam.imuGravity", imuGravity);
-        node->declare_parameter<float>("lio_sam.imuRPYWeight", 0.01);
+        declare_param("lio_sam.imuRPYWeight", 0.01);
         node->get_parameter("lio_sam.imuRPYWeight", imuRPYWeight);
         
-        node->declare_parameter<std::vector<double>>("lio_sam.extrinsicRot", std::vector<double>());
+        declare_param("lio_sam.extrinsicRot", std::vector<double>());
         node->get_parameter("lio_sam.extrinsicRot", extRotV);
-        node->declare_parameter<std::vector<double>>("lio_sam.extrinsicRPY", std::vector<double>());
+        declare_param("lio_sam.extrinsicRPY", std::vector<double>());
         node->get_parameter("lio_sam.extrinsicRPY", extRPYV);
-        node->declare_parameter<std::vector<double>>("lio_sam.extrinsicTrans", std::vector<double>());
+        declare_param("lio_sam.extrinsicTrans", std::vector<double>());
         node->get_parameter("lio_sam.extrinsicTrans", extTransV);
         
         extRot = Eigen::Map<const Eigen::Matrix<double, -1, -1, Eigen::RowMajor>>(extRotV.data(), 3, 3);
@@ -262,61 +269,61 @@ public:
         extTrans = Eigen::Map<const Eigen::Matrix<double, -1, -1, Eigen::RowMajor>>(extTransV.data(), 3, 1);
         extQRPY = Eigen::Quaterniond(extRPY).inverse();
 
-        node->declare_parameter<float>("lio_sam.edgeThreshold", 0.1);
+        declare_param("lio_sam.edgeThreshold", 0.1);
         node->get_parameter("lio_sam.edgeThreshold", edgeThreshold);
-        node->declare_parameter<float>("lio_sam.surfThreshold", 0.1);
+        declare_param("lio_sam.surfThreshold", 0.1);
         node->get_parameter("lio_sam.surfThreshold", surfThreshold);
-        node->declare_parameter<int>("lio_sam.edgeFeatureMinValidNum", 10);
+        declare_param("lio_sam.edgeFeatureMinValidNum", 10);
         node->get_parameter("lio_sam.edgeFeatureMinValidNum", edgeFeatureMinValidNum);
-        node->declare_parameter<int>("lio_sam.surfFeatureMinValidNum", 100);
+        declare_param("lio_sam.surfFeatureMinValidNum", 100);
         node->get_parameter("lio_sam.surfFeatureMinValidNum", surfFeatureMinValidNum);
 
-        node->declare_parameter<float>("lio_sam.odometrySurfLeafSize", 0.2);
+        declare_param("lio_sam.odometrySurfLeafSize", 0.2);
         node->get_parameter("lio_sam.odometrySurfLeafSize", odometrySurfLeafSize);
-        node->declare_parameter<float>("lio_sam.mappingCornerLeafSize", 0.2);
+        declare_param("lio_sam.mappingCornerLeafSize", 0.2);
         node->get_parameter("lio_sam.mappingCornerLeafSize", mappingCornerLeafSize);
-        node->declare_parameter<float>("lio_sam.mappingSurfLeafSize", 0.2);
+        declare_param("lio_sam.mappingSurfLeafSize", 0.2);
         node->get_parameter("lio_sam.mappingSurfLeafSize", mappingSurfLeafSize);
 
-        node->declare_parameter<float>("lio_sam.z_tollerance", FLT_MAX);
+        declare_param("lio_sam.z_tollerance", FLT_MAX);
         node->get_parameter("lio_sam.z_tollerance", z_tollerance);
-        node->declare_parameter<float>("lio_sam.rotation_tollerance", FLT_MAX);
+        declare_param("lio_sam.rotation_tollerance", FLT_MAX);
         node->get_parameter("lio_sam.rotation_tollerance", rotation_tollerance);
 
-        node->declare_parameter<int>("lio_sam.numberOfCores", 2);
+        declare_param("lio_sam.numberOfCores", 2);
         node->get_parameter("lio_sam.numberOfCores", numberOfCores);
-        node->declare_parameter<double>("lio_sam.mappingProcessInterval", 0.15);
+        declare_param("lio_sam.mappingProcessInterval", 0.15);
         node->get_parameter("lio_sam.mappingProcessInterval", mappingProcessInterval);
 
-        node->declare_parameter<float>("lio_sam.surroundingkeyframeAddingDistThreshold", 1.0);
+        declare_param("lio_sam.surroundingkeyframeAddingDistThreshold", 1.0);
         node->get_parameter("lio_sam.surroundingkeyframeAddingDistThreshold", surroundingkeyframeAddingDistThreshold);
-        node->declare_parameter<float>("lio_sam.surroundingkeyframeAddingAngleThreshold", 0.2);
+        declare_param("lio_sam.surroundingkeyframeAddingAngleThreshold", 0.2);
         node->get_parameter("lio_sam.surroundingkeyframeAddingAngleThreshold", surroundingkeyframeAddingAngleThreshold);
-        node->declare_parameter<float>("lio_sam.surroundingKeyframeDensity", 1.0);
+        declare_param("lio_sam.surroundingKeyframeDensity", 1.0);
         node->get_parameter("lio_sam.surroundingKeyframeDensity", surroundingKeyframeDensity);
-        node->declare_parameter<float>("lio_sam.surroundingKeyframeSearchRadius", 50.0);
+        declare_param("lio_sam.surroundingKeyframeSearchRadius", 50.0);
         node->get_parameter("lio_sam.surroundingKeyframeSearchRadius", surroundingKeyframeSearchRadius);
 
-        node->declare_parameter<bool>("lio_sam.loopClosureEnableFlag", false);
+        declare_param("lio_sam.loopClosureEnableFlag", false);
         node->get_parameter("lio_sam.loopClosureEnableFlag", loopClosureEnableFlag);
-        node->declare_parameter<float>("lio_sam.loopClosureFrequency", 1.0);
+        declare_param("lio_sam.loopClosureFrequency", 1.0);
         node->get_parameter("lio_sam.loopClosureFrequency", loopClosureFrequency);
-        node->declare_parameter<int>("lio_sam.surroundingKeyframeSize", 50);
+        declare_param("lio_sam.surroundingKeyframeSize", 50);
         node->get_parameter("lio_sam.surroundingKeyframeSize", surroundingKeyframeSize);
-        node->declare_parameter<float>("lio_sam.historyKeyframeSearchRadius", 10.0);
+        declare_param("lio_sam.historyKeyframeSearchRadius", 10.0);
         node->get_parameter("lio_sam.historyKeyframeSearchRadius", historyKeyframeSearchRadius);
-        node->declare_parameter<float>("lio_sam.historyKeyframeSearchTimeDiff", 30.0);
+        declare_param("lio_sam.historyKeyframeSearchTimeDiff", 30.0);
         node->get_parameter("lio_sam.historyKeyframeSearchTimeDiff", historyKeyframeSearchTimeDiff);
-        node->declare_parameter<int>("lio_sam.historyKeyframeSearchNum", 25);
+        declare_param("lio_sam.historyKeyframeSearchNum", 25);
         node->get_parameter("lio_sam.historyKeyframeSearchNum", historyKeyframeSearchNum);
-        node->declare_parameter<float>("lio_sam.historyKeyframeFitnessScore", 0.3);
+        declare_param("lio_sam.historyKeyframeFitnessScore", 0.3);
         node->get_parameter("lio_sam.historyKeyframeFitnessScore", historyKeyframeFitnessScore);
 
-        node->declare_parameter<float>("lio_sam.globalMapVisualizationSearchRadius", 1e3);
+        declare_param("lio_sam.globalMapVisualizationSearchRadius", 1e3);
         node->get_parameter("lio_sam.globalMapVisualizationSearchRadius", globalMapVisualizationSearchRadius);
-        node->declare_parameter<float>("lio_sam.globalMapVisualizationPoseDensity", 10.0);
+        declare_param("lio_sam.globalMapVisualizationPoseDensity", 10.0);
         node->get_parameter("lio_sam.globalMapVisualizationPoseDensity", globalMapVisualizationPoseDensity);
-        node->declare_parameter<float>("lio_sam.globalMapVisualizationLeafSize", 1.0);
+        declare_param("lio_sam.globalMapVisualizationLeafSize", 1.0);
         node->get_parameter("lio_sam.globalMapVisualizationLeafSize", globalMapVisualizationLeafSize);
 
         usleep(100);

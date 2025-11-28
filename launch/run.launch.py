@@ -76,14 +76,14 @@ def generate_launch_description():
     )
 
     # RViz
-    # rviz_config_path = os.path.join(pkg_share, 'launch', 'include', 'config', 'rviz.rviz')
-    # rviz_node = Node(
-    #     package='rviz2',
-    #     executable='rviz2',
-    #     name='lio_sam_rviz',
-    #     arguments=['-d', rviz_config_path],
-    #     output='screen'
-    # )
+    rviz_config_path = os.path.join(pkg_share, 'launch', 'include', 'config', 'rviz.rviz')
+    rviz_node = Node(
+        package='rviz2',
+        executable='rviz2',
+        name='lio_sam_rviz',
+        arguments=['-d', rviz_config_path],
+        output='screen'
+    )
 
     return LaunchDescription([
         project_arg,
