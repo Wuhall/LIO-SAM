@@ -56,28 +56,9 @@ sudo apt install libgtsam-dev
 
 ### 构建步骤
 
-1. 创建工作空间（如果还没有）：
+在项目当前文件夹
 ```bash
-mkdir -p ~/ros2_ws/src
-cd ~/ros2_ws/src
-```
-
-2. 将LIO-SAM项目软链接到工作空间：
-```bash
-ln -s /home/lucas/workspace/LIO-SAM LIO-SAM
-```
-
-3. 安装Python依赖（如果需要）：
-```bash
-cd ~/ros2_ws
-source /opt/ros/humble/setup.bash
-pip3 install -r src/LIO-SAM/requirements.txt  # 如果有requirements.txt
-```
-
-4. 构建项目：
-```bash
-cd ~/ros2_ws
-colcon build --packages-select lio_sam
+rm -rf build/lio_sam install/lio_sam && colcon build --packages-select lio_sam
 ```
 
 ## 运行项目
@@ -95,7 +76,7 @@ lio_sam:
 ### 2. 启动项目
 
 ```bash
-source ~/ros2_ws/install/setup.bash
+source install/setup.bash
 ros2 launch lio_sam run.launch.py
 ```
 
