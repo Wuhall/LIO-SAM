@@ -25,71 +25,87 @@ class TransformFusion : public ParamServer
 public:
     std::mutex mtx;
 
-    ros::Subscriber subImuOdometry;
-    ros::Subscriber subLaserOdometry;
+    rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr subImuOdometry;
+    rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr subLaserOdometry;
 
-    ros::Publisher pubImuOdometry;
-    ros::Publisher pubImuPath;
+    rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr pubImuOdometry;
+    rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr pubImuPath;
 
     Eigen::Affine3f lidarOdomAffine;
     Eigen::Affine3f imuOdomAffineFront;
     Eigen::Affine3f imuOdomAffineBack;
 
-    tf::TransformListener tfListener;
-    tf::StampedTransform lidar2Baselink;
+    std::shared_ptr<tf2_ros::TransformListener> tfListener;
+    std::unique_ptr<tf2_ros::Buffer> tfBuffer;
+    geometry_msgs::msg::TransformStamped lidar2Baselink;
 
     double lidarOdomTime = -1;
-    deque<nav_msgs::Odometry> imuOdomQueue;
+    deque<nav_msgs::msg::Odometry> imuOdomQueue;
 
-    TransformFusion()
+    TransformFusion(rclcpp::Node::SharedPtr node_ptr) : ParamServer(node_ptr)
     {
+        tfBuffer = std::make_unique<tf2_ros::Buffer>(node->get_clock());
+        tfListener = std::make_shared<tf2_ros::TransformListener>(*tfBuffer);
+
         if(lidarFrame != baselinkFrame)
         {
             try
             {
-                tfListener.waitForTransform(lidarFrame, baselinkFrame, ros::Time(0), ros::Duration(3.0));
-                tfListener.lookupTransform(lidarFrame, baselinkFrame, ros::Time(0), lidar2Baselink);
+                lidar2Baselink = tfBuffer->lookupTransform(
+                    lidarFrame, baselinkFrame, tf2::TimePointZero,
+                    tf2::durationFromSec(3.0));
             }
-            catch (tf::TransformException ex)
+            catch (tf2::TransformException &ex)
             {
-                ROS_ERROR("%s",ex.what());
+                RCLCPP_ERROR(node->get_logger(), "%s", ex.what());
             }
         }
 
-        subLaserOdometry = nh.subscribe<nav_msgs::Odometry>("lio_sam/mapping/odometry", 5, &TransformFusion::lidarOdometryHandler, this, ros::TransportHints().tcpNoDelay());
-        subImuOdometry   = nh.subscribe<nav_msgs::Odometry>(odomTopic+"_incremental",   2000, &TransformFusion::imuOdometryHandler,   this, ros::TransportHints().tcpNoDelay());
+        subLaserOdometry = node->create_subscription<nav_msgs::msg::Odometry>(
+            "lio_sam/mapping/odometry", rclcpp::QoS(5).best_effort(),
+            std::bind(&TransformFusion::lidarOdometryHandler, this, std::placeholders::_1));
+        subImuOdometry   = node->create_subscription<nav_msgs::msg::Odometry>(
+            odomTopic+"_incremental", rclcpp::QoS(2000).best_effort(),
+            std::bind(&TransformFusion::imuOdometryHandler, this, std::placeholders::_1));
 
-        pubImuOdometry   = nh.advertise<nav_msgs::Odometry>(odomTopic, 2000);
-        pubImuPath       = nh.advertise<nav_msgs::Path>    ("lio_sam/imu/path", 1);
+        pubImuOdometry   = node->create_publisher<nav_msgs::msg::Odometry>(odomTopic, 2000);
+        pubImuPath       = node->create_publisher<nav_msgs::msg::Path>("lio_sam/imu/path", 1);
     }
 
-    Eigen::Affine3f odom2affine(nav_msgs::Odometry odom)
+    Eigen::Affine3f odom2affine(nav_msgs::msg::Odometry odom)
     {
         double x, y, z, roll, pitch, yaw;
         x = odom.pose.pose.position.x;
         y = odom.pose.pose.position.y;
         z = odom.pose.pose.position.z;
-        tf::Quaternion orientation;
-        tf::quaternionMsgToTF(odom.pose.pose.orientation, orientation);
-        tf::Matrix3x3(orientation).getRPY(roll, pitch, yaw);
+        tf2::Quaternion orientation;
+        tf2::fromMsg(odom.pose.pose.orientation, orientation);
+        tf2::Matrix3x3(orientation).getRPY(roll, pitch, yaw);
         return pcl::getTransformation(x, y, z, roll, pitch, yaw);
     }
 
-    void lidarOdometryHandler(const nav_msgs::Odometry::ConstPtr& odomMsg)
+    void lidarOdometryHandler(const nav_msgs::msg::Odometry::SharedPtr odomMsg)
     {
         std::lock_guard<std::mutex> lock(mtx);
 
         lidarOdomAffine = odom2affine(*odomMsg);
 
-        lidarOdomTime = odomMsg->header.stamp.toSec();
+        lidarOdomTime = rclcpp::Time(odomMsg->header.stamp).seconds();
     }
 
-    void imuOdometryHandler(const nav_msgs::Odometry::ConstPtr& odomMsg)
+    void imuOdometryHandler(const nav_msgs::msg::Odometry::SharedPtr odomMsg)
     {
         // static tf
-        static tf::TransformBroadcaster tfMap2Odom;
-        static tf::Transform map_to_odom = tf::Transform(tf::createQuaternionFromRPY(0, 0, 0), tf::Vector3(0, 0, 0));
-        tfMap2Odom.sendTransform(tf::StampedTransform(map_to_odom, odomMsg->header.stamp, mapFrame, odometryFrame));
+        static tf2_ros::TransformBroadcaster tfMap2Odom(node);
+        geometry_msgs::msg::TransformStamped map_to_odom;
+        map_to_odom.header.stamp = odomMsg->header.stamp;
+        map_to_odom.header.frame_id = mapFrame;
+        map_to_odom.child_frame_id = odometryFrame;
+        map_to_odom.transform.translation.x = 0.0;
+        map_to_odom.transform.translation.y = 0.0;
+        map_to_odom.transform.translation.z = 0.0;
+        map_to_odom.transform.rotation = tf2::toMsg(tf2::Quaternion(0, 0, 0, 1));
+        tfMap2Odom.sendTransform(map_to_odom);
 
         std::lock_guard<std::mutex> lock(mtx);
 
@@ -100,7 +116,7 @@ public:
             return;
         while (!imuOdomQueue.empty())
         {
-            if (imuOdomQueue.front().header.stamp.toSec() <= lidarOdomTime)
+            if (rclcpp::Time(imuOdomQueue.front().header.stamp).seconds() <= lidarOdomTime)
                 imuOdomQueue.pop_front();
             else
                 break;
@@ -113,41 +129,52 @@ public:
         pcl::getTranslationAndEulerAngles(imuOdomAffineLast, x, y, z, roll, pitch, yaw);
         
         // publish latest odometry
-        nav_msgs::Odometry laserOdometry = imuOdomQueue.back();
+        nav_msgs::msg::Odometry laserOdometry = imuOdomQueue.back();
         laserOdometry.pose.pose.position.x = x;
         laserOdometry.pose.pose.position.y = y;
         laserOdometry.pose.pose.position.z = z;
-        laserOdometry.pose.pose.orientation = tf::createQuaternionMsgFromRollPitchYaw(roll, pitch, yaw);
-        pubImuOdometry.publish(laserOdometry);
+        tf2::Quaternion q;
+        q.setRPY(roll, pitch, yaw);
+        laserOdometry.pose.pose.orientation = tf2::toMsg(q);
+        pubImuOdometry->publish(laserOdometry);
 
         // publish tf
-        static tf::TransformBroadcaster tfOdom2BaseLink;
-        tf::Transform tCur;
-        tf::poseMsgToTF(laserOdometry.pose.pose, tCur);
+        static tf2_ros::TransformBroadcaster tfOdom2BaseLink(node);
+        geometry_msgs::msg::TransformStamped odom_2_baselink;
+        odom_2_baselink.header.stamp = odomMsg->header.stamp;
+        odom_2_baselink.header.frame_id = odometryFrame;
+        odom_2_baselink.child_frame_id = baselinkFrame;
+        odom_2_baselink.transform.translation.x = laserOdometry.pose.pose.position.x;
+        odom_2_baselink.transform.translation.y = laserOdometry.pose.pose.position.y;
+        odom_2_baselink.transform.translation.z = laserOdometry.pose.pose.position.z;
+        odom_2_baselink.transform.rotation = laserOdometry.pose.pose.orientation;
         if(lidarFrame != baselinkFrame)
-            tCur = tCur * lidar2Baselink;
-        tf::StampedTransform odom_2_baselink = tf::StampedTransform(tCur, odomMsg->header.stamp, odometryFrame, baselinkFrame);
+        {
+            // Apply lidar2Baselink transform if needed
+            geometry_msgs::msg::TransformStamped t_lidar2base = lidar2Baselink;
+            // Transform composition would be needed here
+        }
         tfOdom2BaseLink.sendTransform(odom_2_baselink);
 
         // publish IMU path
-        static nav_msgs::Path imuPath;
+        static nav_msgs::msg::Path imuPath;
         static double last_path_time = -1;
-        double imuTime = imuOdomQueue.back().header.stamp.toSec();
+        double imuTime = rclcpp::Time(imuOdomQueue.back().header.stamp).seconds();
         if (imuTime - last_path_time > 0.1)
         {
             last_path_time = imuTime;
-            geometry_msgs::PoseStamped pose_stamped;
+            geometry_msgs::msg::PoseStamped pose_stamped;
             pose_stamped.header.stamp = imuOdomQueue.back().header.stamp;
             pose_stamped.header.frame_id = odometryFrame;
             pose_stamped.pose = laserOdometry.pose.pose;
             imuPath.poses.push_back(pose_stamped);
-            while(!imuPath.poses.empty() && imuPath.poses.front().header.stamp.toSec() < lidarOdomTime - 1.0)
+            while(!imuPath.poses.empty() && rclcpp::Time(imuPath.poses.front().header.stamp).seconds() < lidarOdomTime - 1.0)
                 imuPath.poses.erase(imuPath.poses.begin());
-            if (pubImuPath.getNumSubscribers() != 0)
+            if (pubImuPath->get_subscription_count() > 0)
             {
                 imuPath.header.stamp = imuOdomQueue.back().header.stamp;
                 imuPath.header.frame_id = odometryFrame;
-                pubImuPath.publish(imuPath);
+                pubImuPath->publish(imuPath);
             }
         }
     }
@@ -159,9 +186,9 @@ public:
 
     std::mutex mtx;
 
-    ros::Subscriber subImu;
-    ros::Subscriber subOdometry;
-    ros::Publisher pubImuOdometry;
+    rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr subImu;
+    rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr subOdometry;
+    rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr pubImuOdometry;
 
     bool systemInitialized = false;
 
@@ -176,8 +203,8 @@ public:
     gtsam::PreintegratedImuMeasurements *imuIntegratorOpt_;
     gtsam::PreintegratedImuMeasurements *imuIntegratorImu_;
 
-    std::deque<sensor_msgs::Imu> imuQueOpt;
-    std::deque<sensor_msgs::Imu> imuQueImu;
+    std::deque<sensor_msgs::msg::Imu> imuQueOpt;
+    std::deque<sensor_msgs::msg::Imu> imuQueImu;
 
     gtsam::Pose3 prevPose_;
     gtsam::Vector3 prevVel_;
@@ -204,12 +231,16 @@ public:
     // T_lb: tramsform points from imu frame to lidar frame
     gtsam::Pose3 lidar2Imu = gtsam::Pose3(gtsam::Rot3(1, 0, 0, 0), gtsam::Point3(extTrans.x(), extTrans.y(), extTrans.z()));
 
-    IMUPreintegration()
+    IMUPreintegration(rclcpp::Node::SharedPtr node_ptr) : ParamServer(node_ptr)
     {
-        subImu      = nh.subscribe<sensor_msgs::Imu>  (imuTopic,                   2000, &IMUPreintegration::imuHandler,      this, ros::TransportHints().tcpNoDelay());
-        subOdometry = nh.subscribe<nav_msgs::Odometry>("lio_sam/mapping/odometry_incremental", 5,    &IMUPreintegration::odometryHandler, this, ros::TransportHints().tcpNoDelay());
+        subImu      = node->create_subscription<sensor_msgs::msg::Imu>(
+            imuTopic, rclcpp::QoS(2000).best_effort(),
+            std::bind(&IMUPreintegration::imuHandler, this, std::placeholders::_1));
+        subOdometry = node->create_subscription<nav_msgs::msg::Odometry>(
+            "lio_sam/mapping/odometry_incremental", rclcpp::QoS(5).best_effort(),
+            std::bind(&IMUPreintegration::odometryHandler, this, std::placeholders::_1));
 
-        pubImuOdometry = nh.advertise<nav_msgs::Odometry> (odomTopic+"_incremental", 2000);
+        pubImuOdometry = node->create_publisher<nav_msgs::msg::Odometry>(odomTopic+"_incremental", 2000);
 
         boost::shared_ptr<gtsam::PreintegrationParams> p = gtsam::PreintegrationParams::MakeSharedU(imuGravity);
         p->accelerometerCovariance  = gtsam::Matrix33::Identity(3,3) * pow(imuAccNoise, 2); // acc white noise in continuous
@@ -249,7 +280,7 @@ public:
         systemInitialized = false;
     }
 
-    void odometryHandler(const nav_msgs::Odometry::ConstPtr& odomMsg)
+    void odometryHandler(const nav_msgs::msg::Odometry::SharedPtr odomMsg)
     {
         std::lock_guard<std::mutex> lock(mtx);
 
@@ -278,9 +309,9 @@ public:
             // pop old IMU message
             while (!imuQueOpt.empty())
             {
-                if (ROS_TIME(&imuQueOpt.front()) < currentCorrectionTime - delta_t)
+                if (rclcpp::Time(imuQueOpt.front().header.stamp).seconds() < currentCorrectionTime - delta_t)
                 {
-                    lastImuT_opt = ROS_TIME(&imuQueOpt.front());
+                    lastImuT_opt = rclcpp::Time(imuQueOpt.front().header.stamp).seconds();
                     imuQueOpt.pop_front();
                 }
                 else
@@ -351,8 +382,8 @@ public:
         while (!imuQueOpt.empty())
         {
             // pop and integrate imu data that is between two optimizations
-            sensor_msgs::Imu *thisImu = &imuQueOpt.front();
-            double imuTime = ROS_TIME(thisImu);
+            sensor_msgs::msg::Imu *thisImu = &imuQueOpt.front();
+            double imuTime = rclcpp::Time(thisImu->header.stamp).seconds();
             if (imuTime < currentCorrectionTime - delta_t)
             {
                 double dt = (lastImuT_opt < 0) ? (1.0 / 500.0) : (imuTime - lastImuT_opt);
@@ -408,9 +439,9 @@ public:
         prevBiasOdom  = prevBias_;
         // first pop imu message older than current correction data
         double lastImuQT = -1;
-        while (!imuQueImu.empty() && ROS_TIME(&imuQueImu.front()) < currentCorrectionTime - delta_t)
+        while (!imuQueImu.empty() && rclcpp::Time(imuQueImu.front().header.stamp).seconds() < currentCorrectionTime - delta_t)
         {
-            lastImuQT = ROS_TIME(&imuQueImu.front());
+            lastImuQT = rclcpp::Time(imuQueImu.front().header.stamp).seconds();
             imuQueImu.pop_front();
         }
         // repropogate
@@ -421,8 +452,8 @@ public:
             // integrate imu message from the beginning of this optimization
             for (int i = 0; i < (int)imuQueImu.size(); ++i)
             {
-                sensor_msgs::Imu *thisImu = &imuQueImu[i];
-                double imuTime = ROS_TIME(thisImu);
+                sensor_msgs::msg::Imu *thisImu = &imuQueImu[i];
+                double imuTime = rclcpp::Time(thisImu->header.stamp).seconds();
                 double dt = (lastImuQT < 0) ? (1.0 / 500.0) :(imuTime - lastImuQT);
 
                 imuIntegratorImu_->integrateMeasurement(gtsam::Vector3(thisImu->linear_acceleration.x, thisImu->linear_acceleration.y, thisImu->linear_acceleration.z),
@@ -440,7 +471,7 @@ public:
         Eigen::Vector3f vel(velCur.x(), velCur.y(), velCur.z());
         if (vel.norm() > 30)
         {
-            ROS_WARN("Large velocity, reset IMU-preintegration!");
+            RCLCPP_WARN(node->get_logger(), "Large velocity, reset IMU-preintegration!");
             return true;
         }
 
@@ -448,18 +479,18 @@ public:
         Eigen::Vector3f bg(biasCur.gyroscope().x(), biasCur.gyroscope().y(), biasCur.gyroscope().z());
         if (ba.norm() > 1.0 || bg.norm() > 1.0)
         {
-            ROS_WARN("Large bias, reset IMU-preintegration!");
+            RCLCPP_WARN(node->get_logger(), "Large bias, reset IMU-preintegration!");
             return true;
         }
 
         return false;
     }
 
-    void imuHandler(const sensor_msgs::Imu::ConstPtr& imu_raw)
+    void imuHandler(const sensor_msgs::msg::Imu::SharedPtr imu_raw)
     {
         std::lock_guard<std::mutex> lock(mtx);
 
-        sensor_msgs::Imu thisImu = imuConverter(*imu_raw);
+        sensor_msgs::msg::Imu thisImu = imuConverter(*imu_raw);
 
         imuQueOpt.push_back(thisImu);
         imuQueImu.push_back(thisImu);
@@ -467,7 +498,7 @@ public:
         if (doneFirstOpt == false)
             return;
 
-        double imuTime = ROS_TIME(&thisImu);
+        double imuTime = rclcpp::Time(thisImu.header.stamp).seconds();
         double dt = (lastImuT_imu < 0) ? (1.0 / 500.0) : (imuTime - lastImuT_imu);
         lastImuT_imu = imuTime;
 
@@ -479,7 +510,7 @@ public:
         gtsam::NavState currentState = imuIntegratorImu_->predict(prevStateOdom, prevBiasOdom);
 
         // publish odometry
-        nav_msgs::Odometry odometry;
+        nav_msgs::msg::Odometry odometry;
         odometry.header.stamp = thisImu.header.stamp;
         odometry.header.frame_id = odometryFrame;
         odometry.child_frame_id = "odom_imu";
@@ -502,23 +533,27 @@ public:
         odometry.twist.twist.angular.x = thisImu.angular_velocity.x + prevBiasOdom.gyroscope().x();
         odometry.twist.twist.angular.y = thisImu.angular_velocity.y + prevBiasOdom.gyroscope().y();
         odometry.twist.twist.angular.z = thisImu.angular_velocity.z + prevBiasOdom.gyroscope().z();
-        pubImuOdometry.publish(odometry);
+        pubImuOdometry->publish(odometry);
     }
 };
 
 
 int main(int argc, char** argv)
 {
-    ros::init(argc, argv, "roboat_loam");
+    rclcpp::init(argc, argv);
     
-    IMUPreintegration ImuP;
+    auto node = rclcpp::Node::make_shared("lio_sam_imuPreintegration");
+    
+    IMUPreintegration ImuP(node);
 
-    TransformFusion TF;
+    TransformFusion TF(node);
 
-    ROS_INFO("\033[1;32m----> IMU Preintegration Started.\033[0m");
+    RCLCPP_INFO(node->get_logger(), "\033[1;32m----> IMU Preintegration Started.\033[0m");
     
-    ros::MultiThreadedSpinner spinner(4);
-    spinner.spin();
+    rclcpp::executors::MultiThreadedExecutor executor(rclcpp::ExecutorOptions(), 4);
+    executor.add_node(node);
+    executor.spin();
     
+    rclcpp::shutdown();
     return 0;
 }

@@ -42,8 +42,8 @@ find_package(Boost REQUIRED COMPONENTS timer)
 
 # Message and service files
 rosidl_generate_interfaces(${PROJECT_NAME}
-  "msg/cloud_info.msg"
-  "srv/save_map.srv"
+  "msg/CloudInfo.msg"
+  "srv/SaveMap.srv"
   DEPENDENCIES geometry_msgs std_msgs nav_msgs sensor_msgs
 )
 
@@ -85,8 +85,10 @@ target_link_libraries(${PROJECT_NAME}_imageProjection
   ${PCL_LIBRARIES}
   ${OpenCV_LIBRARIES}
 )
-rosidl_target_interfaces(${PROJECT_NAME}_imageProjection
-  ${PROJECT_NAME} rosidl_typesupport_cpp)
+# Link to generated message typesupport
+rosidl_get_typesupport_target(cpp_typesupport_target
+  ${PROJECT_NAME} "rosidl_typesupport_cpp")
+target_link_libraries(${PROJECT_NAME}_imageProjection "${cpp_typesupport_target}")
 
 # Feature Association
 add_executable(${PROJECT_NAME}_featureExtraction src/featureExtraction.cpp)
@@ -107,8 +109,10 @@ target_link_libraries(${PROJECT_NAME}_featureExtraction
   ${PCL_LIBRARIES}
   ${OpenCV_LIBRARIES}
 )
-rosidl_target_interfaces(${PROJECT_NAME}_featureExtraction
-  ${PROJECT_NAME} rosidl_typesupport_cpp)
+# Link to generated message typesupport
+rosidl_get_typesupport_target(cpp_typesupport_target
+  ${PROJECT_NAME} "rosidl_typesupport_cpp")
+target_link_libraries(${PROJECT_NAME}_featureExtraction "${cpp_typesupport_target}")
 
 # Mapping Optimization
 add_executable(${PROJECT_NAME}_mapOptmization src/mapOptmization.cpp)
@@ -133,8 +137,10 @@ target_link_libraries(${PROJECT_NAME}_mapOptmization
   ${OpenMP_CXX_FLAGS}
   gtsam
 )
-rosidl_target_interfaces(${PROJECT_NAME}_mapOptmization
-  ${PROJECT_NAME} rosidl_typesupport_cpp)
+# Link to generated message typesupport
+rosidl_get_typesupport_target(cpp_typesupport_target
+  ${PROJECT_NAME} "rosidl_typesupport_cpp")
+target_link_libraries(${PROJECT_NAME}_mapOptmization "${cpp_typesupport_target}")
 
 # IMU Preintegration
 add_executable(${PROJECT_NAME}_imuPreintegration src/imuPreintegration.cpp)
@@ -157,8 +163,10 @@ target_link_libraries(${PROJECT_NAME}_imuPreintegration
   ${OpenCV_LIBRARIES}
   gtsam
 )
-rosidl_target_interfaces(${PROJECT_NAME}_imuPreintegration
-  ${PROJECT_NAME} rosidl_typesupport_cpp)
+# Link to generated message typesupport
+rosidl_get_typesupport_target(cpp_typesupport_target
+  ${PROJECT_NAME} "rosidl_typesupport_cpp")
+target_link_libraries(${PROJECT_NAME}_imuPreintegration "${cpp_typesupport_target}")
 
 # Install executables
 install(TARGETS

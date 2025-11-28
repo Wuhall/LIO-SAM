@@ -64,7 +64,7 @@ cd ~/ros2_ws/src
 
 2. 将LIO-SAM项目复制到工作空间：
 ```bash
-cp -r /home/lucas/workspace/LIO-SAM ~/ros2_ws/src/
+ln -s /home/lucas/workspace/LIO-SAM LIO-SAM
 ```
 
 3. 安装Python依赖（如果需要）：

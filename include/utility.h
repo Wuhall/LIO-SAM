@@ -17,6 +17,19 @@
 
 #include <opencv2/opencv.hpp>
 
+#include <unordered_map>
+
+// Workaround for PCL/FLANN C++17 serialization issue
+namespace flann {
+    namespace serialization {
+        template <typename Archive, typename Key, typename Value>
+        void serialize(Archive& ar, std::unordered_map<Key, Value>& map) {
+            // Empty implementation to allow compilation with C++17
+            // LIO-SAM does not use FLANN serialization to disk
+        }
+    }
+}
+
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
 #include <pcl/search/impl/search.hpp>
@@ -36,7 +49,6 @@
 #include <tf2_ros/transform_broadcaster.h>
 #include <tf2_ros/buffer.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
-#include <tf2_eigen/tf2_eigen.hpp>
 #include <Eigen/Dense>
  
 #include <vector>

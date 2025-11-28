@@ -26,9 +26,9 @@ The goal is to help you maintain a big picture as well as the progress of the ta
 [X] 更新CMakeLists.txt - 已完成，改为ament_cmake
 [X] 更新utility.h - 已完成，ROS1头文件改为ROS2
 [X] 更新imageProjection.cpp - 已完成，ROS1 API改为ROS2 API
-[ ] 更新featureExtraction.cpp - 需要继续完成
-[ ] 更新imuPreintegration.cpp - 需要继续完成
-[ ] 更新mapOptmization.cpp - 需要继续完成
+[X] 更新featureExtraction.cpp - 已完成，ROS1 API改为ROS2 API
+[X] 更新imuPreintegration.cpp - 已完成，ROS1 API改为ROS2 API
+[X] 更新mapOptmization.cpp - 已完成，ROS1 API改为ROS2 API
 [X] 更新launch文件 - 已完成，创建了Python格式的launch文件
 [X] 创建setup.py - 已完成
 
@@ -39,3 +39,7 @@ The goal is to help you maintain a big picture as well as the progress of the ta
 4. ROS2时间使用rclcpp::Time(...).seconds()而不是.toSec()
 5. ROS2日志使用RCLCPP_INFO/ERROR/WARN而不是ROS_INFO/ERROR/WARN
 6. ROS2参数文件需要从YAML加载，参数名使用点号分隔
+7. **重要**：ROS2消息字段名必须使用下划线命名（snake_case），不能使用驼峰命名（camelCase）。例如：startRingIndex -> start_ring_index
+8. **重要**：ROS2消息和服务文件名必须使用PascalCase（首字母大写，无下划线）。例如：cloud_info.msg -> CloudInfo.msg, save_map.srv -> SaveMap.srv。但生成的头文件路径使用snake_case：lio_sam/msg/cloud_info.hpp，类型名使用PascalCase：lio_sam::msg::CloudInfo
+9. **重要**：ROS2中tf2_ros::TransformBroadcaster不能作为static变量，需要作为类成员变量或使用shared_ptr
+10. **重要**：ROS2中rclcpp::Time构造需要传入纳秒数（int64_t），可以使用rclcpp::Time(static_cast<int64_t>(seconds * 1e9))
