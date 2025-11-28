@@ -42,20 +42,19 @@ private:
     std::mutex imuLock;
     std::mutex odoLock;
 
-    ros::Subscriber subLaserCloud;
-    ros::Publisher  pubLaserCloud;
+    rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr subLaserCloud;
     
-    ros::Publisher pubExtractedCloud;
-    ros::Publisher pubLaserCloudInfo;
+    rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr pubExtractedCloud;
+    rclcpp::Publisher<lio_sam::msg::CloudInfo>::SharedPtr pubLaserCloudInfo;
 
-    ros::Subscriber subImu;
-    std::deque<sensor_msgs::Imu> imuQueue;
+    rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr subImu;
+    std::deque<sensor_msgs::msg::Imu> imuQueue;
 
-    ros::Subscriber subOdom;
-    std::deque<nav_msgs::Odometry> odomQueue;
+    rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr subOdom;
+    std::deque<nav_msgs::msg::Odometry> odomQueue;
 
-    std::deque<sensor_msgs::PointCloud2> cloudQueue;
-    sensor_msgs::PointCloud2 currentCloudMsg;
+    std::deque<sensor_msgs::msg::PointCloud2> cloudQueue;
+    sensor_msgs::msg::PointCloud2 currentCloudMsg;
 
     double *imuTime = new double[queueLength];
     double *imuRotX = new double[queueLength];
@@ -79,24 +78,29 @@ private:
     float odomIncreY;
     float odomIncreZ;
 
-    lio_sam::cloud_info cloudInfo;
+    lio_sam::msg::CloudInfo cloudInfo;
     double timeScanCur;
     double timeScanEnd;
-    std_msgs::Header cloudHeader;
+    std_msgs::msg::Header cloudHeader;
 
     vector<int> columnIdnCountVec;
 
 
 public:
-    ImageProjection():
-    deskewFlag(0)
+    ImageProjection(rclcpp::Node::SharedPtr node_ptr) : ParamServer(node_ptr), deskewFlag(0)
     {
-        subImu        = nh.subscribe<sensor_msgs::Imu>(imuTopic, 2000, &ImageProjection::imuHandler, this, ros::TransportHints().tcpNoDelay());
-        subOdom       = nh.subscribe<nav_msgs::Odometry>(odomTopic+"_incremental", 2000, &ImageProjection::odometryHandler, this, ros::TransportHints().tcpNoDelay());
-        subLaserCloud = nh.subscribe<sensor_msgs::PointCloud2>(pointCloudTopic, 5, &ImageProjection::cloudHandler, this, ros::TransportHints().tcpNoDelay());
+        subImu        = node->create_subscription<sensor_msgs::msg::Imu>(
+            imuTopic, rclcpp::QoS(2000).best_effort(), 
+            std::bind(&ImageProjection::imuHandler, this, std::placeholders::_1));
+        subOdom       = node->create_subscription<nav_msgs::msg::Odometry>(
+            odomTopic+"_incremental", rclcpp::QoS(2000).best_effort(),
+            std::bind(&ImageProjection::odometryHandler, this, std::placeholders::_1));
+        subLaserCloud = node->create_subscription<sensor_msgs::msg::PointCloud2>(
+            pointCloudTopic, rclcpp::QoS(5).best_effort(),
+            std::bind(&ImageProjection::cloudHandler, this, std::placeholders::_1));
 
-        pubExtractedCloud = nh.advertise<sensor_msgs::PointCloud2> ("lio_sam/deskew/cloud_deskewed", 1);
-        pubLaserCloudInfo = nh.advertise<lio_sam::cloud_info> ("lio_sam/deskew/cloud_info", 1);
+        pubExtractedCloud = node->create_publisher<sensor_msgs::msg::PointCloud2>("lio_sam/deskew/cloud_deskewed", 1);
+        pubLaserCloudInfo = node->create_publisher<lio_sam::msg::CloudInfo>("lio_sam/deskew/cloud_info", 1);
 
         allocateMemory();
         resetParameters();
@@ -146,9 +150,9 @@ public:
 
     ~ImageProjection(){}
 
-    void imuHandler(const sensor_msgs::Imu::ConstPtr& imuMsg)
+    void imuHandler(const sensor_msgs::msg::Imu::SharedPtr imuMsg)
     {
-        sensor_msgs::Imu thisImu = imuConverter(*imuMsg);
+        sensor_msgs::msg::Imu thisImu = imuConverter(*imuMsg);
 
         std::lock_guard<std::mutex> lock1(imuLock);
         imuQueue.push_back(thisImu);
@@ -171,13 +175,13 @@ public:
         // cout << "roll: " << imuRoll << ", pitch: " << imuPitch << ", yaw: " << imuYaw << endl << endl;
     }
 
-    void odometryHandler(const nav_msgs::Odometry::ConstPtr& odometryMsg)
+    void odometryHandler(const nav_msgs::msg::Odometry::SharedPtr odometryMsg)
     {
         std::lock_guard<std::mutex> lock2(odoLock);
         odomQueue.push_back(*odometryMsg);
     }
 
-    void cloudHandler(const sensor_msgs::PointCloud2ConstPtr& laserCloudMsg)
+    void cloudHandler(const sensor_msgs::msg::PointCloud2::SharedPtr laserCloudMsg)
     {
         if (!cachePointCloud(laserCloudMsg))
             return;
@@ -194,7 +198,7 @@ public:
         resetParameters();
     }
 
-    bool cachePointCloud(const sensor_msgs::PointCloud2ConstPtr& laserCloudMsg)
+    bool cachePointCloud(const sensor_msgs::msg::PointCloud2::SharedPtr laserCloudMsg)
     {
         // cache point cloud
         cloudQueue.push_back(*laserCloudMsg);
@@ -228,20 +232,20 @@ public:
         }
         else
         {
-            ROS_ERROR_STREAM("Unknown sensor type: " << int(sensor));
-            ros::shutdown();
+            RCLCPP_ERROR_STREAM(node->get_logger(), "Unknown sensor type: " << int(sensor));
+            rclcpp::shutdown();
         }
 
         // get timestamp
         cloudHeader = currentCloudMsg.header;
-        timeScanCur = cloudHeader.stamp.toSec();
+        timeScanCur = rclcpp::Time(cloudHeader.stamp).seconds();
         timeScanEnd = timeScanCur + laserCloudIn->points.back().time;
 
         // check dense flag
         if (laserCloudIn->is_dense == false)
         {
-            ROS_ERROR("Point cloud is not in dense format, please remove NaN points first!");
-            ros::shutdown();
+            RCLCPP_ERROR(node->get_logger(), "Point cloud is not in dense format, please remove NaN points first!");
+            rclcpp::shutdown();
         }
 
         // check ring channel
@@ -259,8 +263,8 @@ public:
             }
             if (ringFlag == -1)
             {
-                ROS_ERROR("Point cloud ring channel not available, please configure your point cloud data!");
-                ros::shutdown();
+                RCLCPP_ERROR(node->get_logger(), "Point cloud ring channel not available, please configure your point cloud data!");
+                rclcpp::shutdown();
             }
         }
 
@@ -277,7 +281,7 @@ public:
                 }
             }
             if (deskewFlag == -1)
-                ROS_WARN("Point cloud timestamp not available, deskew function disabled, system will drift significantly!");
+                RCLCPP_WARN(node->get_logger(), "Point cloud timestamp not available, deskew function disabled, system will drift significantly!");
         }
 
         return true;
@@ -289,9 +293,9 @@ public:
         std::lock_guard<std::mutex> lock2(odoLock);
 
         // make sure IMU data available for the scan
-        if (imuQueue.empty() || imuQueue.front().header.stamp.toSec() > timeScanCur || imuQueue.back().header.stamp.toSec() < timeScanEnd)
+        if (imuQueue.empty() || rclcpp::Time(imuQueue.front().header.stamp).seconds() > timeScanCur || rclcpp::Time(imuQueue.back().header.stamp).seconds() < timeScanEnd)
         {
-            ROS_DEBUG("Waiting for IMU data ...");
+            RCLCPP_DEBUG(node->get_logger(), "Waiting for IMU data ...");
             return false;
         }
 
@@ -308,7 +312,7 @@ public:
 
         while (!imuQueue.empty())
         {
-            if (imuQueue.front().header.stamp.toSec() < timeScanCur - 0.01)
+            if (rclcpp::Time(imuQueue.front().header.stamp).seconds() < timeScanCur - 0.01)
                 imuQueue.pop_front();
             else
                 break;
@@ -321,8 +325,8 @@ public:
 
         for (int i = 0; i < (int)imuQueue.size(); ++i)
         {
-            sensor_msgs::Imu thisImuMsg = imuQueue[i];
-            double currentImuTime = thisImuMsg.header.stamp.toSec();
+            sensor_msgs::msg::Imu thisImuMsg = imuQueue[i];
+            double currentImuTime = rclcpp::Time(thisImuMsg.header.stamp).seconds();
 
             // get roll, pitch, and yaw estimation for this scan
             if (currentImuTime <= timeScanCur)
@@ -367,7 +371,7 @@ public:
 
         while (!odomQueue.empty())
         {
-            if (odomQueue.front().header.stamp.toSec() < timeScanCur - 0.01)
+            if (rclcpp::Time(odomQueue.front().header.stamp).seconds() < timeScanCur - 0.01)
                 odomQueue.pop_front();
             else
                 break;
@@ -376,11 +380,11 @@ public:
         if (odomQueue.empty())
             return;
 
-        if (odomQueue.front().header.stamp.toSec() > timeScanCur)
+        if (rclcpp::Time(odomQueue.front().header.stamp).seconds() > timeScanCur)
             return;
 
         // get start odometry at the beinning of the scan
-        nav_msgs::Odometry startOdomMsg;
+        nav_msgs::msg::Odometry startOdomMsg;
 
         for (int i = 0; i < (int)odomQueue.size(); ++i)
         {
@@ -392,11 +396,11 @@ public:
                 break;
         }
 
-        tf::Quaternion orientation;
-        tf::quaternionMsgToTF(startOdomMsg.pose.pose.orientation, orientation);
+        tf2::Quaternion orientation;
+        tf2::fromMsg(startOdomMsg.pose.pose.orientation, orientation);
 
         double roll, pitch, yaw;
-        tf::Matrix3x3(orientation).getRPY(roll, pitch, yaw);
+        tf2::Matrix3x3(orientation).getRPY(roll, pitch, yaw);
 
         // Initial guess used in mapOptimization
         cloudInfo.initialGuessX = startOdomMsg.pose.pose.position.x;
@@ -411,10 +415,10 @@ public:
         // get end odometry at the end of the scan
         odomDeskewFlag = false;
 
-        if (odomQueue.back().header.stamp.toSec() < timeScanEnd)
+        if (rclcpp::Time(odomQueue.back().header.stamp).seconds() < timeScanEnd)
             return;
 
-        nav_msgs::Odometry endOdomMsg;
+        nav_msgs::msg::Odometry endOdomMsg;
 
         for (int i = 0; i < (int)odomQueue.size(); ++i)
         {
@@ -431,8 +435,8 @@ public:
 
         Eigen::Affine3f transBegin = pcl::getTransformation(startOdomMsg.pose.pose.position.x, startOdomMsg.pose.pose.position.y, startOdomMsg.pose.pose.position.z, roll, pitch, yaw);
 
-        tf::quaternionMsgToTF(endOdomMsg.pose.pose.orientation, orientation);
-        tf::Matrix3x3(orientation).getRPY(roll, pitch, yaw);
+        tf2::fromMsg(endOdomMsg.pose.pose.orientation, orientation);
+        tf2::Matrix3x3(orientation).getRPY(roll, pitch, yaw);
         Eigen::Affine3f transEnd = pcl::getTransformation(endOdomMsg.pose.pose.position.x, endOdomMsg.pose.pose.position.y, endOdomMsg.pose.pose.position.z, roll, pitch, yaw);
 
         Eigen::Affine3f transBt = transBegin.inverse() * transEnd;
@@ -600,21 +604,24 @@ public:
     void publishClouds()
     {
         cloudInfo.header = cloudHeader;
-        cloudInfo.cloud_deskewed  = publishCloud(pubExtractedCloud, extractedCloud, cloudHeader.stamp, lidarFrame);
-        pubLaserCloudInfo.publish(cloudInfo);
+        cloudInfo.cloud_deskewed  = publishCloud(pubExtractedCloud, extractedCloud, rclcpp::Time(cloudHeader.stamp), lidarFrame);
+        pubLaserCloudInfo->publish(cloudInfo);
     }
 };
 
 int main(int argc, char** argv)
 {
-    ros::init(argc, argv, "lio_sam");
+    rclcpp::init(argc, argv);
 
-    ImageProjection IP;
+    auto node = rclcpp::Node::make_shared("lio_sam_imageProjection");
+    ImageProjection IP(node);
     
-    ROS_INFO("\033[1;32m----> Image Projection Started.\033[0m");
+    RCLCPP_INFO(node->get_logger(), "\033[1;32m----> Image Projection Started.\033[0m");
 
-    ros::MultiThreadedSpinner spinner(3);
-    spinner.spin();
+    rclcpp::executors::MultiThreadedExecutor executor(rclcpp::ExecutorOptions(), 3);
+    executor.add_node(node);
+    executor.spin();
     
+    rclcpp::shutdown();
     return 0;
 }

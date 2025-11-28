@@ -1,0 +1,41 @@
+# Instructions
+
+During your interaction with the user, if you find anything reusable in this project (e.g. version of a library, model name), especially about a fix to a mistake you made or a correction you received, you should take note in the `Lessons` section in the `.cursorrules` file so you will not make the same mistake again. 
+
+You should also use the `.cursorrules` file as a Scratchpad to organize your thoughts. Especially when you receive a new task, you should first review the content of the Scratchpad, clear old different task if necessary, first explain the task, and plan the steps you need to take to complete the task. You can use todo markers to indicate the progress, e.g.
+[X] Task 1
+[ ] Task 2
+
+Also update the progress of the task in the Scratchpad when you finish a subtask.
+Especially when you finished a milestone, it will help to improve your depth of task accomplishment to use the Scratchpad to reflect and plan.
+The goal is to help you maintain a big picture as well as the progress of the task. Always refer to the Scratchpad when you plan the next step.
+
+# Scratchpad
+
+## 当前任务：将LIO-SAM从ROS1迁移到ROS2 Humble
+
+### 任务说明
+将整个LIO-SAM项目从ROS1 (catkin)迁移到ROS2 Humble (ament_cmake)，包括：
+- 更新构建系统（package.xml, CMakeLists.txt）
+- 更新所有源代码中的ROS1 API为ROS2 API
+- 更新launch文件从XML格式改为Python格式
+- 更新消息和服务定义（ROS2使用不同的格式）
+
+### 进度
+[X] 更新package.xml - 已完成，改为ament_cmake格式
+[X] 更新CMakeLists.txt - 已完成，改为ament_cmake
+[X] 更新utility.h - 已完成，ROS1头文件改为ROS2
+[X] 更新imageProjection.cpp - 已完成，ROS1 API改为ROS2 API
+[ ] 更新featureExtraction.cpp - 需要继续完成
+[ ] 更新imuPreintegration.cpp - 需要继续完成
+[ ] 更新mapOptmization.cpp - 需要继续完成
+[X] 更新launch文件 - 已完成，创建了Python格式的launch文件
+[X] 创建setup.py - 已完成
+
+### 注意事项
+1. ROS2参数使用点号分隔（lio_sam.pointCloudTopic）而不是斜杠（lio_sam/pointCloudTopic）
+2. ROS2消息类型使用msg命名空间（sensor_msgs::msg::Imu）
+3. ROS2使用SharedPtr而不是ConstPtr
+4. ROS2时间使用rclcpp::Time(...).seconds()而不是.toSec()
+5. ROS2日志使用RCLCPP_INFO/ERROR/WARN而不是ROS_INFO/ERROR/WARN
+6. ROS2参数文件需要从YAML加载，参数名使用点号分隔

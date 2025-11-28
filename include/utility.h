@@ -3,19 +3,19 @@
 #define _UTILITY_LIDAR_ODOMETRY_H_
 #define PCL_NO_PRECOMPILE 
 
-#include <ros/ros.h>
+#include <rclcpp/rclcpp.hpp>
 
-#include <std_msgs/Header.h>
-#include <std_msgs/Float64MultiArray.h>
-#include <sensor_msgs/Imu.h>
-#include <sensor_msgs/PointCloud2.h>
-#include <sensor_msgs/NavSatFix.h>
-#include <nav_msgs/Odometry.h>
-#include <nav_msgs/Path.h>
-#include <visualization_msgs/Marker.h>
-#include <visualization_msgs/MarkerArray.h>
+#include <std_msgs/msg/header.hpp>
+#include <std_msgs/msg/float64_multi_array.hpp>
+#include <sensor_msgs/msg/imu.hpp>
+#include <sensor_msgs/msg/point_cloud2.hpp>
+#include <sensor_msgs/msg/nav_sat_fix.hpp>
+#include <nav_msgs/msg/odometry.hpp>
+#include <nav_msgs/msg/path.hpp>
+#include <visualization_msgs/msg/marker.hpp>
+#include <visualization_msgs/msg/marker_array.hpp>
 
-#include <opencv/cv.h>
+#include <opencv2/opencv.hpp>
 
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
@@ -31,10 +31,13 @@
 #include <pcl/filters/crop_box.h> 
 #include <pcl_conversions/pcl_conversions.h>
 
-#include <tf/LinearMath/Quaternion.h>
-#include <tf/transform_listener.h>
-#include <tf/transform_datatypes.h>
-#include <tf/transform_broadcaster.h>
+#include <tf2/LinearMath/Quaternion.h>
+#include <tf2_ros/transform_listener.h>
+#include <tf2_ros/transform_broadcaster.h>
+#include <tf2_ros/buffer.h>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+#include <tf2_eigen/tf2_eigen.hpp>
+#include <Eigen/Dense>
  
 #include <vector>
 #include <cmath>
@@ -53,6 +56,7 @@
 #include <array>
 #include <thread>
 #include <mutex>
+#include <unistd.h>
 
 using namespace std;
 
@@ -64,7 +68,7 @@ class ParamServer
 {
 public:
 
-    ros::NodeHandle nh;
+    rclcpp::Node::SharedPtr node;
 
     std::string robot_id;
 
@@ -151,30 +155,46 @@ public:
     float globalMapVisualizationPoseDensity;
     float globalMapVisualizationLeafSize;
 
-    ParamServer()
+    ParamServer(rclcpp::Node::SharedPtr node_ptr) : node(node_ptr)
     {
-        nh.param<std::string>("/robot_id", robot_id, "roboat");
+        node->declare_parameter<std::string>("robot_id", "roboat");
+        node->get_parameter("robot_id", robot_id);
 
-        nh.param<std::string>("lio_sam/pointCloudTopic", pointCloudTopic, "points_raw");
-        nh.param<std::string>("lio_sam/imuTopic", imuTopic, "imu_correct");
-        nh.param<std::string>("lio_sam/odomTopic", odomTopic, "odometry/imu");
-        nh.param<std::string>("lio_sam/gpsTopic", gpsTopic, "odometry/gps");
+        node->declare_parameter<std::string>("lio_sam.pointCloudTopic", "points_raw");
+        node->get_parameter("lio_sam.pointCloudTopic", pointCloudTopic);
+        node->declare_parameter<std::string>("lio_sam.imuTopic", "imu_correct");
+        node->get_parameter("lio_sam.imuTopic", imuTopic);
+        node->declare_parameter<std::string>("lio_sam.odomTopic", "odometry/imu");
+        node->get_parameter("lio_sam.odomTopic", odomTopic);
+        node->declare_parameter<std::string>("lio_sam.gpsTopic", "odometry/gps");
+        node->get_parameter("lio_sam.gpsTopic", gpsTopic);
 
-        nh.param<std::string>("lio_sam/lidarFrame", lidarFrame, "base_link");
-        nh.param<std::string>("lio_sam/baselinkFrame", baselinkFrame, "base_link");
-        nh.param<std::string>("lio_sam/odometryFrame", odometryFrame, "odom");
-        nh.param<std::string>("lio_sam/mapFrame", mapFrame, "map");
+        node->declare_parameter<std::string>("lio_sam.lidarFrame", "base_link");
+        node->get_parameter("lio_sam.lidarFrame", lidarFrame);
+        node->declare_parameter<std::string>("lio_sam.baselinkFrame", "base_link");
+        node->get_parameter("lio_sam.baselinkFrame", baselinkFrame);
+        node->declare_parameter<std::string>("lio_sam.odometryFrame", "odom");
+        node->get_parameter("lio_sam.odometryFrame", odometryFrame);
+        node->declare_parameter<std::string>("lio_sam.mapFrame", "map");
+        node->get_parameter("lio_sam.mapFrame", mapFrame);
 
-        nh.param<bool>("lio_sam/useImuHeadingInitialization", useImuHeadingInitialization, false);
-        nh.param<bool>("lio_sam/useGpsElevation", useGpsElevation, false);
-        nh.param<float>("lio_sam/gpsCovThreshold", gpsCovThreshold, 2.0);
-        nh.param<float>("lio_sam/poseCovThreshold", poseCovThreshold, 25.0);
+        node->declare_parameter<bool>("lio_sam.useImuHeadingInitialization", false);
+        node->get_parameter("lio_sam.useImuHeadingInitialization", useImuHeadingInitialization);
+        node->declare_parameter<bool>("lio_sam.useGpsElevation", false);
+        node->get_parameter("lio_sam.useGpsElevation", useGpsElevation);
+        node->declare_parameter<float>("lio_sam.gpsCovThreshold", 2.0);
+        node->get_parameter("lio_sam.gpsCovThreshold", gpsCovThreshold);
+        node->declare_parameter<float>("lio_sam.poseCovThreshold", 25.0);
+        node->get_parameter("lio_sam.poseCovThreshold", poseCovThreshold);
 
-        nh.param<bool>("lio_sam/savePCD", savePCD, false);
-        nh.param<std::string>("lio_sam/savePCDDirectory", savePCDDirectory, "/Downloads/LOAM/");
+        node->declare_parameter<bool>("lio_sam.savePCD", false);
+        node->get_parameter("lio_sam.savePCD", savePCD);
+        node->declare_parameter<std::string>("lio_sam.savePCDDirectory", "/Downloads/LOAM/");
+        node->get_parameter("lio_sam.savePCDDirectory", savePCDDirectory);
 
         std::string sensorStr;
-        nh.param<std::string>("lio_sam/sensor", sensorStr, "");
+        node->declare_parameter<std::string>("lio_sam.sensor", "");
+        node->get_parameter("lio_sam.sensor", sensorStr);
         if (sensorStr == "velodyne")
         {
             sensor = SensorType::VELODYNE;
@@ -189,69 +209,110 @@ public:
         }
         else
         {
-            ROS_ERROR_STREAM(
+            RCLCPP_ERROR_STREAM(node->get_logger(),
                 "Invalid sensor type (must be either 'velodyne' or 'ouster' or 'livox'): " << sensorStr);
-            ros::shutdown();
+            rclcpp::shutdown();
         }
 
-        nh.param<int>("lio_sam/N_SCAN", N_SCAN, 16);
-        nh.param<int>("lio_sam/Horizon_SCAN", Horizon_SCAN, 1800);
-        nh.param<int>("lio_sam/downsampleRate", downsampleRate, 1);
-        nh.param<float>("lio_sam/lidarMinRange", lidarMinRange, 1.0);
-        nh.param<float>("lio_sam/lidarMaxRange", lidarMaxRange, 1000.0);
+        node->declare_parameter<int>("lio_sam.N_SCAN", 16);
+        node->get_parameter("lio_sam.N_SCAN", N_SCAN);
+        node->declare_parameter<int>("lio_sam.Horizon_SCAN", 1800);
+        node->get_parameter("lio_sam.Horizon_SCAN", Horizon_SCAN);
+        node->declare_parameter<int>("lio_sam.downsampleRate", 1);
+        node->get_parameter("lio_sam.downsampleRate", downsampleRate);
+        node->declare_parameter<float>("lio_sam.lidarMinRange", 1.0);
+        node->get_parameter("lio_sam.lidarMinRange", lidarMinRange);
+        node->declare_parameter<float>("lio_sam.lidarMaxRange", 1000.0);
+        node->get_parameter("lio_sam.lidarMaxRange", lidarMaxRange);
 
-        nh.param<float>("lio_sam/imuAccNoise", imuAccNoise, 0.01);
-        nh.param<float>("lio_sam/imuGyrNoise", imuGyrNoise, 0.001);
-        nh.param<float>("lio_sam/imuAccBiasN", imuAccBiasN, 0.0002);
-        nh.param<float>("lio_sam/imuGyrBiasN", imuGyrBiasN, 0.00003);
-        nh.param<float>("lio_sam/imuGravity", imuGravity, 9.80511);
-        nh.param<float>("lio_sam/imuRPYWeight", imuRPYWeight, 0.01);
-        nh.param<vector<double>>("lio_sam/extrinsicRot", extRotV, vector<double>());
-        nh.param<vector<double>>("lio_sam/extrinsicRPY", extRPYV, vector<double>());
-        nh.param<vector<double>>("lio_sam/extrinsicTrans", extTransV, vector<double>());
+        node->declare_parameter<float>("lio_sam.imuAccNoise", 0.01);
+        node->get_parameter("lio_sam.imuAccNoise", imuAccNoise);
+        node->declare_parameter<float>("lio_sam.imuGyrNoise", 0.001);
+        node->get_parameter("lio_sam.imuGyrNoise", imuGyrNoise);
+        node->declare_parameter<float>("lio_sam.imuAccBiasN", 0.0002);
+        node->get_parameter("lio_sam.imuAccBiasN", imuAccBiasN);
+        node->declare_parameter<float>("lio_sam.imuGyrBiasN", 0.00003);
+        node->get_parameter("lio_sam.imuGyrBiasN", imuGyrBiasN);
+        node->declare_parameter<float>("lio_sam.imuGravity", 9.80511);
+        node->get_parameter("lio_sam.imuGravity", imuGravity);
+        node->declare_parameter<float>("lio_sam.imuRPYWeight", 0.01);
+        node->get_parameter("lio_sam.imuRPYWeight", imuRPYWeight);
+        
+        node->declare_parameter<std::vector<double>>("lio_sam.extrinsicRot", std::vector<double>());
+        node->get_parameter("lio_sam.extrinsicRot", extRotV);
+        node->declare_parameter<std::vector<double>>("lio_sam.extrinsicRPY", std::vector<double>());
+        node->get_parameter("lio_sam.extrinsicRPY", extRPYV);
+        node->declare_parameter<std::vector<double>>("lio_sam.extrinsicTrans", std::vector<double>());
+        node->get_parameter("lio_sam.extrinsicTrans", extTransV);
+        
         extRot = Eigen::Map<const Eigen::Matrix<double, -1, -1, Eigen::RowMajor>>(extRotV.data(), 3, 3);
         extRPY = Eigen::Map<const Eigen::Matrix<double, -1, -1, Eigen::RowMajor>>(extRPYV.data(), 3, 3);
         extTrans = Eigen::Map<const Eigen::Matrix<double, -1, -1, Eigen::RowMajor>>(extTransV.data(), 3, 1);
         extQRPY = Eigen::Quaterniond(extRPY).inverse();
 
-        nh.param<float>("lio_sam/edgeThreshold", edgeThreshold, 0.1);
-        nh.param<float>("lio_sam/surfThreshold", surfThreshold, 0.1);
-        nh.param<int>("lio_sam/edgeFeatureMinValidNum", edgeFeatureMinValidNum, 10);
-        nh.param<int>("lio_sam/surfFeatureMinValidNum", surfFeatureMinValidNum, 100);
+        node->declare_parameter<float>("lio_sam.edgeThreshold", 0.1);
+        node->get_parameter("lio_sam.edgeThreshold", edgeThreshold);
+        node->declare_parameter<float>("lio_sam.surfThreshold", 0.1);
+        node->get_parameter("lio_sam.surfThreshold", surfThreshold);
+        node->declare_parameter<int>("lio_sam.edgeFeatureMinValidNum", 10);
+        node->get_parameter("lio_sam.edgeFeatureMinValidNum", edgeFeatureMinValidNum);
+        node->declare_parameter<int>("lio_sam.surfFeatureMinValidNum", 100);
+        node->get_parameter("lio_sam.surfFeatureMinValidNum", surfFeatureMinValidNum);
 
-        nh.param<float>("lio_sam/odometrySurfLeafSize", odometrySurfLeafSize, 0.2);
-        nh.param<float>("lio_sam/mappingCornerLeafSize", mappingCornerLeafSize, 0.2);
-        nh.param<float>("lio_sam/mappingSurfLeafSize", mappingSurfLeafSize, 0.2);
+        node->declare_parameter<float>("lio_sam.odometrySurfLeafSize", 0.2);
+        node->get_parameter("lio_sam.odometrySurfLeafSize", odometrySurfLeafSize);
+        node->declare_parameter<float>("lio_sam.mappingCornerLeafSize", 0.2);
+        node->get_parameter("lio_sam.mappingCornerLeafSize", mappingCornerLeafSize);
+        node->declare_parameter<float>("lio_sam.mappingSurfLeafSize", 0.2);
+        node->get_parameter("lio_sam.mappingSurfLeafSize", mappingSurfLeafSize);
 
-        nh.param<float>("lio_sam/z_tollerance", z_tollerance, FLT_MAX);
-        nh.param<float>("lio_sam/rotation_tollerance", rotation_tollerance, FLT_MAX);
+        node->declare_parameter<float>("lio_sam.z_tollerance", FLT_MAX);
+        node->get_parameter("lio_sam.z_tollerance", z_tollerance);
+        node->declare_parameter<float>("lio_sam.rotation_tollerance", FLT_MAX);
+        node->get_parameter("lio_sam.rotation_tollerance", rotation_tollerance);
 
-        nh.param<int>("lio_sam/numberOfCores", numberOfCores, 2);
-        nh.param<double>("lio_sam/mappingProcessInterval", mappingProcessInterval, 0.15);
+        node->declare_parameter<int>("lio_sam.numberOfCores", 2);
+        node->get_parameter("lio_sam.numberOfCores", numberOfCores);
+        node->declare_parameter<double>("lio_sam.mappingProcessInterval", 0.15);
+        node->get_parameter("lio_sam.mappingProcessInterval", mappingProcessInterval);
 
-        nh.param<float>("lio_sam/surroundingkeyframeAddingDistThreshold", surroundingkeyframeAddingDistThreshold, 1.0);
-        nh.param<float>("lio_sam/surroundingkeyframeAddingAngleThreshold", surroundingkeyframeAddingAngleThreshold, 0.2);
-        nh.param<float>("lio_sam/surroundingKeyframeDensity", surroundingKeyframeDensity, 1.0);
-        nh.param<float>("lio_sam/surroundingKeyframeSearchRadius", surroundingKeyframeSearchRadius, 50.0);
+        node->declare_parameter<float>("lio_sam.surroundingkeyframeAddingDistThreshold", 1.0);
+        node->get_parameter("lio_sam.surroundingkeyframeAddingDistThreshold", surroundingkeyframeAddingDistThreshold);
+        node->declare_parameter<float>("lio_sam.surroundingkeyframeAddingAngleThreshold", 0.2);
+        node->get_parameter("lio_sam.surroundingkeyframeAddingAngleThreshold", surroundingkeyframeAddingAngleThreshold);
+        node->declare_parameter<float>("lio_sam.surroundingKeyframeDensity", 1.0);
+        node->get_parameter("lio_sam.surroundingKeyframeDensity", surroundingKeyframeDensity);
+        node->declare_parameter<float>("lio_sam.surroundingKeyframeSearchRadius", 50.0);
+        node->get_parameter("lio_sam.surroundingKeyframeSearchRadius", surroundingKeyframeSearchRadius);
 
-        nh.param<bool>("lio_sam/loopClosureEnableFlag", loopClosureEnableFlag, false);
-        nh.param<float>("lio_sam/loopClosureFrequency", loopClosureFrequency, 1.0);
-        nh.param<int>("lio_sam/surroundingKeyframeSize", surroundingKeyframeSize, 50);
-        nh.param<float>("lio_sam/historyKeyframeSearchRadius", historyKeyframeSearchRadius, 10.0);
-        nh.param<float>("lio_sam/historyKeyframeSearchTimeDiff", historyKeyframeSearchTimeDiff, 30.0);
-        nh.param<int>("lio_sam/historyKeyframeSearchNum", historyKeyframeSearchNum, 25);
-        nh.param<float>("lio_sam/historyKeyframeFitnessScore", historyKeyframeFitnessScore, 0.3);
+        node->declare_parameter<bool>("lio_sam.loopClosureEnableFlag", false);
+        node->get_parameter("lio_sam.loopClosureEnableFlag", loopClosureEnableFlag);
+        node->declare_parameter<float>("lio_sam.loopClosureFrequency", 1.0);
+        node->get_parameter("lio_sam.loopClosureFrequency", loopClosureFrequency);
+        node->declare_parameter<int>("lio_sam.surroundingKeyframeSize", 50);
+        node->get_parameter("lio_sam.surroundingKeyframeSize", surroundingKeyframeSize);
+        node->declare_parameter<float>("lio_sam.historyKeyframeSearchRadius", 10.0);
+        node->get_parameter("lio_sam.historyKeyframeSearchRadius", historyKeyframeSearchRadius);
+        node->declare_parameter<float>("lio_sam.historyKeyframeSearchTimeDiff", 30.0);
+        node->get_parameter("lio_sam.historyKeyframeSearchTimeDiff", historyKeyframeSearchTimeDiff);
+        node->declare_parameter<int>("lio_sam.historyKeyframeSearchNum", 25);
+        node->get_parameter("lio_sam.historyKeyframeSearchNum", historyKeyframeSearchNum);
+        node->declare_parameter<float>("lio_sam.historyKeyframeFitnessScore", 0.3);
+        node->get_parameter("lio_sam.historyKeyframeFitnessScore", historyKeyframeFitnessScore);
 
-        nh.param<float>("lio_sam/globalMapVisualizationSearchRadius", globalMapVisualizationSearchRadius, 1e3);
-        nh.param<float>("lio_sam/globalMapVisualizationPoseDensity", globalMapVisualizationPoseDensity, 10.0);
-        nh.param<float>("lio_sam/globalMapVisualizationLeafSize", globalMapVisualizationLeafSize, 1.0);
+        node->declare_parameter<float>("lio_sam.globalMapVisualizationSearchRadius", 1e3);
+        node->get_parameter("lio_sam.globalMapVisualizationSearchRadius", globalMapVisualizationSearchRadius);
+        node->declare_parameter<float>("lio_sam.globalMapVisualizationPoseDensity", 10.0);
+        node->get_parameter("lio_sam.globalMapVisualizationPoseDensity", globalMapVisualizationPoseDensity);
+        node->declare_parameter<float>("lio_sam.globalMapVisualizationLeafSize", 1.0);
+        node->get_parameter("lio_sam.globalMapVisualizationLeafSize", globalMapVisualizationLeafSize);
 
         usleep(100);
     }
 
-    sensor_msgs::Imu imuConverter(const sensor_msgs::Imu& imu_in)
+    sensor_msgs::msg::Imu imuConverter(const sensor_msgs::msg::Imu& imu_in)
     {
-        sensor_msgs::Imu imu_out = imu_in;
+        sensor_msgs::msg::Imu imu_out = imu_in;
         // rotate acceleration
         Eigen::Vector3d acc(imu_in.linear_acceleration.x, imu_in.linear_acceleration.y, imu_in.linear_acceleration.z);
         acc = extRot * acc;
@@ -274,8 +335,8 @@ public:
 
         if (sqrt(q_final.x()*q_final.x() + q_final.y()*q_final.y() + q_final.z()*q_final.z() + q_final.w()*q_final.w()) < 0.1)
         {
-            ROS_ERROR("Invalid quaternion, please use a 9-axis IMU!");
-            ros::shutdown();
+            RCLCPP_ERROR(node->get_logger(), "Invalid quaternion, please use a 9-axis IMU!");
+            rclcpp::shutdown();
         }
 
         return imu_out;
@@ -283,26 +344,26 @@ public:
 };
 
 template<typename T>
-sensor_msgs::PointCloud2 publishCloud(const ros::Publisher& thisPub, const T& thisCloud, ros::Time thisStamp, std::string thisFrame)
+sensor_msgs::msg::PointCloud2 publishCloud(const rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr& thisPub, const T& thisCloud, rclcpp::Time thisStamp, std::string thisFrame)
 {
-    sensor_msgs::PointCloud2 tempCloud;
+    sensor_msgs::msg::PointCloud2 tempCloud;
     pcl::toROSMsg(*thisCloud, tempCloud);
     tempCloud.header.stamp = thisStamp;
     tempCloud.header.frame_id = thisFrame;
-    if (thisPub.getNumSubscribers() != 0)
-        thisPub.publish(tempCloud);
+    if (thisPub->get_subscription_count() > 0)
+        thisPub->publish(tempCloud);
     return tempCloud;
 }
 
 template<typename T>
 double ROS_TIME(T msg)
 {
-    return msg->header.stamp.toSec();
+    return rclcpp::Time(msg->header.stamp).seconds();
 }
 
 
 template<typename T>
-void imuAngular2rosAngular(sensor_msgs::Imu *thisImuMsg, T *angular_x, T *angular_y, T *angular_z)
+void imuAngular2rosAngular(sensor_msgs::msg::Imu *thisImuMsg, T *angular_x, T *angular_y, T *angular_z)
 {
     *angular_x = thisImuMsg->angular_velocity.x;
     *angular_y = thisImuMsg->angular_velocity.y;
@@ -311,7 +372,7 @@ void imuAngular2rosAngular(sensor_msgs::Imu *thisImuMsg, T *angular_x, T *angula
 
 
 template<typename T>
-void imuAccel2rosAccel(sensor_msgs::Imu *thisImuMsg, T *acc_x, T *acc_y, T *acc_z)
+void imuAccel2rosAccel(sensor_msgs::msg::Imu *thisImuMsg, T *acc_x, T *acc_y, T *acc_z)
 {
     *acc_x = thisImuMsg->linear_acceleration.x;
     *acc_y = thisImuMsg->linear_acceleration.y;
@@ -320,12 +381,12 @@ void imuAccel2rosAccel(sensor_msgs::Imu *thisImuMsg, T *acc_x, T *acc_y, T *acc_
 
 
 template<typename T>
-void imuRPY2rosRPY(sensor_msgs::Imu *thisImuMsg, T *rosRoll, T *rosPitch, T *rosYaw)
+void imuRPY2rosRPY(sensor_msgs::msg::Imu *thisImuMsg, T *rosRoll, T *rosPitch, T *rosYaw)
 {
     double imuRoll, imuPitch, imuYaw;
-    tf::Quaternion orientation;
-    tf::quaternionMsgToTF(thisImuMsg->orientation, orientation);
-    tf::Matrix3x3(orientation).getRPY(imuRoll, imuPitch, imuYaw);
+    tf2::Quaternion orientation;
+    tf2::fromMsg(thisImuMsg->orientation, orientation);
+    tf2::Matrix3x3(orientation).getRPY(imuRoll, imuPitch, imuYaw);
 
     *rosRoll = imuRoll;
     *rosPitch = imuPitch;
